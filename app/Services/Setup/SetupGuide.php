@@ -100,9 +100,9 @@ class SetupGuide
     }
 
     /**
-     * Fortnox gets every order with VATIncluded = false, so WooCommerce prices must be entered
-     * excluding VAT. Null when the store doesn't say (older WooCommerce, or the key may not read
-     * tax settings); that is reported as unknown, never as a pass.
+     * How the shop enters its prices. Both work: orders reach Fortnox in the same mode. Shown
+     * so the person setting up can see which one applies. Null when the store doesn't say
+     * (older WooCommerce, or the key may not read tax settings).
      */
     private static function pricesIncludeTax(WooCommerceClient $woo): ?bool
     {
@@ -182,7 +182,6 @@ class SetupGuide
             ! $configured => self::PROBLEM,
             $check === null => self::TODO,
             ! $check['ok'] => self::PROBLEM,
-            ($check['prices_include_tax'] ?? null) === true => self::PROBLEM, // Fortnox orders would be 25 % too high
             default => self::DONE,
         };
 

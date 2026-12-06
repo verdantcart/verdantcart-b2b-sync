@@ -138,14 +138,15 @@ class SetupTest extends TestCase
 
     // --- WooCommerce -----------------------------------------------------------------------
 
-    public function test_prices_entered_including_vat_stop_the_setup(): void
+    public function test_prices_entered_including_vat_are_accepted(): void
     {
         $this->fakeWoo(pricesIncludeTax: 'yes');
 
         $this->followingRedirects()->post('/setup/woo/check')
-            ->assertSee('prices are entered including VAT')
-            ->assertSee('every order would be 25 % too high');
-        $this->assertSame('problem', $this->stepState('woo'));
+            ->assertSee('42 products, currency SEK')
+            ->assertSee('entered including VAT')
+            ->assertSee('Orders reach Fortnox with prices including VAT');
+        $this->assertSame('done', $this->stepState('woo'));
     }
 
     public function test_unknown_tax_settings_and_no_vat_at_checkout_are_warnings_only(): void

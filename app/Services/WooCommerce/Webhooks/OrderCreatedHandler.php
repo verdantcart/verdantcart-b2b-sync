@@ -94,9 +94,11 @@ class OrderCreatedHandler
     private function subtotal(array $order): ?string
     {
         $lines = $order['line_items'] ?? [];
+        $includesVat = filter_var($order['prices_include_tax'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
-        return $lines === [] ? null : number_format(
-            array_sum(array_map(fn ($line) => (float) ($line['subtotal'] ?? 0), $lines)), 2, '.', ''
-        );
+        return $lines === [] ? null : number_format(array_sum(array_map(
+            fn ($line) => (float) ($line['subtotal'] ?? 0) + ($includesVat ? (float) ($line['subtotal_tax'] ?? 0) : 0),
+            $lines
+        )), 2, '.', ''); // in the shop's VAT mode, like the B2B subtotal it is compared with
     }
 }

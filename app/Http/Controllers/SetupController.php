@@ -46,9 +46,6 @@ class SetupController extends Controller
         if (! $result['ok']) {
             return $this->back('woo', 'error', $result['error']);
         }
-        if ($result['prices_include_tax'] === true) {
-            return $this->back('woo', 'error', 'WooCommerce answered, but its prices are entered including VAT. See below.');
-        }
 
         return $this->back('woo', 'status', "WooCommerce answered: {$result['products']} products, currency ".($result['currency'] ?? '?').'.');
     }

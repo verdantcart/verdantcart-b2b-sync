@@ -53,6 +53,16 @@ class OrderLog extends Model
             ->where(fn (Builder $q) => $q->where('price_difference', '>', $tolerance)->orWhere('price_difference', '<', -$tolerance));
     }
 
+    /**
+     * Whether the shop's prices on this order include VAT. Read from the order itself, as
+     * WooCommerce recorded it when the order was placed, so changing the shop's tax setting
+     * later never changes how an old order is priced or sent to Fortnox.
+     */
+    public function pricesIncludeVat(): bool
+    {
+        return filter_var($this->woo_payload['prices_include_tax'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    }
+
     public function hasPriceDifference(): bool
     {
         return $this->price_difference !== null && abs((float) $this->price_difference) > self::priceTolerance();

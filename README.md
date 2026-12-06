@@ -249,9 +249,9 @@ Interested? **support@verdantcart.ai**
 
 **v1.0** (November 2026): ready for a first customer. Built in a 15-day sprint (Oct–Nov 2026) and a 12-day hardening plan: prices in the shop, alerts, one installation per customer, the setup guide, and a full test from an empty installation to an order in a Fortnox sandbox. See the [changelog](CHANGELOG.md).
 
-Known limits are listed in the [operations guide](docs/operations.md#known-limits); the main ones: prices must be entered excluding VAT, and one shop and one Fortnox company per installation.
+Known limits are listed in the [operations guide](docs/operations.md#known-limits); the main ones: VAT rates must be the same in Fortnox and WooCommerce, and one shop and one Fortnox company per installation.
 
-Planned next: price lists per SKU (fixed prices on top of tier discounts), linking new products to Fortnox articles automatically, prices entered including VAT, Fortnox customer creation from Woo, more ERP adapters.
+Planned next: price lists per SKU (fixed prices on top of tier discounts), linking new products to Fortnox articles automatically, Fortnox customer creation from Woo, more ERP adapters.
 
 ## License
 

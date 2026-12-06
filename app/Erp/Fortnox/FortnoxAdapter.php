@@ -19,8 +19,9 @@ class FortnoxAdapter implements ErpAdapter
     }
 
     /**
-     * POST /3/orders. Prices are sent as the final B2B unit price (ex. VAT, no row discount),
-     * so Fortnox's totals match ours to the öre; the tier is noted in the order remarks.
+     * POST /3/orders. Prices are sent as the final B2B unit price (no row discount), in the
+     * shop's VAT mode: VATIncluded follows how the shop entered its prices for this order, so
+     * Fortnox's totals match the shop's; the tier is noted in the order remarks.
      */
     public function pushOrder(OrderLog $order): string
     {
@@ -54,7 +55,7 @@ class FortnoxAdapter implements ErpAdapter
             'CustomerNumber' => $customerNumber,
             'OrderDate' => Carbon::parse($order->received_at ?? now())->timezone('Europe/Stockholm')->toDateString(),
             'Currency' => $order->currency,
-            'VATIncluded' => false,
+            'VATIncluded' => $order->pricesIncludeVat(),
             'YourOrderNumber' => (string) $order->woo_order_id,
             'ExternalInvoiceReference1' => self::reference($order),
             'Remarks' => 'Imported by VerdantCart B2B Sync'.($tiers ? ". Price tier: {$tiers}" : ''),

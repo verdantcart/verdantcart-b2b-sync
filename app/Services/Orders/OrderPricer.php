@@ -15,13 +15,16 @@ use Illuminate\Support\Carbon;
  * - Unknown customers (guest checkout, not in b2b_customers) pay list price.
  * - Every line must match a known SKU; otherwise the whole order is unpriceable.
  * - Woo's own charged price is kept next to ours, so differences are visible.
+ * - Prices are in the shop's own VAT mode: base prices come from WooCommerce as entered, so
+ *   when the shop enters prices including VAT, every price here includes VAT too, and Woo's
+ *   line (always stored excluding tax) is compared with its tax added back.
  */
 class OrderPricer
 {
     public function __construct(private readonly PriceResolver $prices) {}
 
     /**
-     * @return array{lines: list<array<string, mixed>>, subtotal: string, difference: string, tier: ?string}
+     * @return array{lines: list<array<string, mixed>>, subtotal: string, difference: string, tier: ?string, prices_include_vat: bool}
      *
      * @throws UnpriceableOrderException
      */
@@ -45,6 +48,7 @@ class OrderPricer
             throw new UnpriceableOrderException('Unknown SKU: '.$missing->implode(', ').'. Add it to the catalogue (or update the product in WooCommerce) and retry.');
         }
 
+        $includesVat = $order->pricesIncludeVat();
         $subtotalCents = 0;
         $differenceCents = 0;
         $lines = [];
@@ -56,7 +60,8 @@ class OrderPricer
             $lineCents = $unitCents * $quantity;
             $subtotalCents += $lineCents;
 
-            $wooLineCents = PriceResolver::toCents(number_format((float) ($item['subtotal'] ?? 0), 2, '.', ''));
+            $wooLine = (float) ($item['subtotal'] ?? 0) + ($includesVat ? (float) ($item['subtotal_tax'] ?? 0) : 0);
+            $wooLineCents = PriceResolver::toCents(number_format($wooLine, 2, '.', ''));
             $differenceCents += $lineCents - $wooLineCents;
 
             $lines[] = [
@@ -80,6 +85,7 @@ class OrderPricer
             'subtotal' => PriceResolver::fromCents($subtotalCents),
             'difference' => PriceResolver::fromCents($differenceCents),
             'tier' => $tier?->slug,
+            'prices_include_vat' => $includesVat,
         ];
     }
 

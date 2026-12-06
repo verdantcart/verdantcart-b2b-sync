@@ -53,7 +53,7 @@ Separate Redis numbers keep the two installations' queues apart. Both use port 8
 ### 1. Collect from the customer
 
 - [ ] The shop address, and a WooCommerce REST API key with **Read/Write** access (see the customer guide), received through a secure channel.
-- [ ] The answers to the customer guide's *Before you start* checklist: Fortnox licences, prices excluding VAT, SKUs, e-mails, shop live.
+- [ ] The answers to the customer guide's *Before you start* checklist: Fortnox licences, VAT rates, SKUs, e-mails, shop live.
 - [ ] An e-mail address for alerts, if the customer wants them as well as you.
 
 ### 2. Prepare
@@ -129,7 +129,7 @@ On Fly, run artisan commands with `fly ssh console -a b2b-<name> -C "php artisan
 
 ## Known limits
 
-- **Prices excluding VAT only.** Fortnox orders are sent with `VATIncluded = false`. Shops that enter prices including VAT are stopped in setup step 1.
+- **VAT rates must match.** Prices go to Fortnox the way the shop enters them, including or excluding VAT (`VATIncluded` follows each order's own `prices_include_tax`). Fortnox applies each article's own VAT rate, so an article whose rate differs from its WooCommerce tax class gives a different total.
 - **One shop and one Fortnox company per installation.**
 - **New products need linking.** A product created after setup is linked to its Fortnox article by *Import again*; until then, orders containing it fail with a clear error.
 - **Customers come from Fortnox by e-mail.** Fortnox customers without an e-mail are skipped and must be added by hand.

@@ -18,7 +18,7 @@ Check these first. Each one has stopped a real setup.
 | | What | Why |
 |---|---|---|
 | ☐ | **Fortnox licences:** *Offert & Order*, and *Lager* if Fortnox should control stock | Without them Fortnox refuses the orders. The setup page tells you which one is missing. |
-| ☐ | **Prices in WooCommerce are entered excluding VAT** (WooCommerce → Settings → Tax → *Prices entered with tax: No*) | Fortnox receives the prices excluding VAT. Prices entered including VAT would make every Fortnox order 25 % too high. |
+| ☐ | **Each Fortnox article has the same VAT rate as the product in WooCommerce** (25, 12 or 6 %) | Prices go to Fortnox the way you enter them, including or excluding VAT, and Fortnox adds or takes out VAT with the article's own rate. Matching rates give matching totals. |
 | ☐ | **Every product has a SKU**, preferably the same as its Fortnox article number | The SKU is how a product is matched with its Fortnox article. Products without a SKU are skipped. |
 | ☐ | **Your wholesale customers have an e-mail address in Fortnox** | Customers are imported from Fortnox by e-mail. Those without one are skipped (you can add them by hand). |
 | ☐ | **The shop is live**, not *Coming soon* (WooCommerce → Settings → Site visibility) | In *Coming soon* mode only admins see products, so your customers can't see their prices. |
@@ -44,7 +44,7 @@ The plugin shows each wholesale customer their own price in the shop.
 
 Open `https://<your-installation>/setup` and log in. The page has eight steps. Work from the top: each one turns green when it's done, and a red step tells you what to fix.
 
-1. **Connect the WooCommerce store:** press *Check the connection*. You should see your number of products, your currency and *Prices: excluding VAT ✓*.
+1. **Connect the WooCommerce store:** press *Check the connection*. You should see your number of products, your currency, and whether your prices are entered including or excluding VAT. Both work.
 2. **Send new orders and product changes here:** press *Register the webhooks*. It can take up to a minute.
 3. **Log in to Fortnox:** press *Log in to Fortnox*. A Fortnox administrator logs in and approves the integration. **Choose the right company** if you have more than one. Back on the setup page, press *Check licences*. You should see your company name and three green ticks.
 4. **Choose a stock buffer:** the number of units held back per product, for example 2. Leave the box unticked the first time.
@@ -96,7 +96,7 @@ You get an e-mail when an order can't be sent to Fortnox after several tries, or
 |---|---|
 | A wholesale customer sees normal prices | They're logged in; they're in a tier; they're linked to WooCommerce (✓ #id in the customer list); the shop isn't in *Coming soon*. After a change, wait up to 5 minutes. |
 | *Missing licence* in step 3 | Add the named product in Fortnox, then *Check licences* again. |
-| *Prices are entered including VAT* in step 1 | See *Before you start*. Changing it also changes what consumers see, so plan it. |
+| The Fortnox order total differs from the shop's | Usually an article whose VAT rate in Fortnox isn't the same as in WooCommerce. See *Before you start*. |
 | An order isn't in Fortnox | **Failed jobs** says why. The most common reasons are a product that isn't linked to an article and a customer without a Fortnox customer number. |
 | *The shop didn't answer within 8 seconds* | The shop was slow or asleep. Check again. If it keeps happening, make sure the B2B Prices plugin is version 0.2.1 or newer. |
 | Fortnox says the login has expired | Log in to Fortnox again from step 3 on the setup page. |

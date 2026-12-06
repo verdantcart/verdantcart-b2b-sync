@@ -155,7 +155,7 @@ class SyncOrderToErp implements ShouldQueue
             $order->update([
                 'status' => OrderLog::STATUS_PRICED,
                 'priced_lines' => $result['lines'],
-                'subtotal' => $result['subtotal'], // B2B subtotal ex. VAT; Woo's own figures stay in woo_payload
+                'subtotal' => $result['subtotal'], // B2B subtotal in the shop's VAT mode; Woo's own figures stay in woo_payload
                 'price_difference' => $result['difference'],
                 'last_error' => null,
             ]);
