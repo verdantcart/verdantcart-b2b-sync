@@ -81,13 +81,20 @@ class CustomerController extends Controller
     public function show(B2bCustomer $customer, PriceResolver $prices): View
     {
         $customer->load(['priceTiers' => fn ($q) => $q->orderByDesc('priority')]);
-        $skus = ProductSku::query()->where('is_active', true)->orderBy('sku')->limit(8)->get();
+        $agreed = $customer->customerPrices()->with('sku')->get()
+            ->sortBy(fn ($p) => [$p->sku?->sku, $p->valid_from?->getTimestamp() ?? 0])->values();
+        // Agreed products first, then a few others as examples of the tier price.
+        $skus = $agreed->pluck('sku')->filter()->unique('id')
+            ->concat(ProductSku::query()->where('is_active', true)->whereNotIn('id', $agreed->pluck('product_sku_id'))->orderBy('sku')->limit(8)->get())
+            ->take(20);
 
         return view('customers.show', [
             'customer' => $customer,
             'effective' => $customer->is_active ? PriceResolver::pickTier($customer->priceTiers, now()) : null,
             'availableTiers' => B2bPriceTier::query()->whereNotIn('id', $customer->priceTiers->modelKeys())->orderByDesc('priority')->get(),
             'quotes' => $prices->quoteMany($customer, $skus),
+            'agreed' => $agreed,
+            'skuOptions' => ProductSku::query()->where('is_active', true)->orderBy('sku')->limit(2000)->get(['sku', 'name']),
             'orders' => $customer->orders()->latest('received_at')->limit(5)->get(),
             'now' => now(),
         ]);

@@ -74,6 +74,65 @@
                 @endif
             </section>
 
+            <section class="card" id="prices">
+                <h2>Agreed prices</h2>
+                <p class="muted" style="margin:0 0 12px">A price agreed with this customer for one product. It wins over the tier while it's valid; the tier applies to everything else. Prices are entered the way the shop enters them, including or excluding VAT.</p>
+                @if ($agreed->isNotEmpty())
+                    <table style="margin-bottom:12px">
+                        <thead><tr><th>SKU</th><th class="num">Price</th><th>Valid</th><th></th></tr></thead>
+                        <tbody>
+                        @foreach ($agreed as $price)
+                            @php
+                                $expired = $price->valid_until && $price->valid_until->lte($now);
+                                $future = $price->valid_from && $price->valid_from->gt($now);
+                            @endphp
+                            <tr>
+                                <td>{{ $price->sku?->sku }}
+                                    @if ($expired)<span class="pill">ended</span>@elseif ($future)<span class="pill todo">starts later</span>@endif
+                                    @if ($price->note)<br><span class="muted">{{ $price->note }}</span>@endif</td>
+                                <td class="num">{{ $price->price }}@if ($price->sku) <br><span class="muted">list {{ $price->sku->base_price }}</span>@endif</td>
+                                <td>@if (! $price->valid_from && ! $price->valid_until)<span class="muted">always</span>
+                                    @else {{ $date($price->valid_from) ?? '…' }} – {{ $lastDay($price->valid_until) ?? '…' }}@endif</td>
+                                <td class="num">
+                                    <form method="post" action="{{ route('customers.prices.destroy', [$customer, $price]) }}">@csrf @method('delete')
+                                        <button class="link">Remove</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                @endif
+
+                <form method="post" action="{{ route('customers.prices.store', $customer) }}" class="fields">@csrf
+                    <div class="row">
+                        <label class="field"><span>SKU</span><input type="text" name="sku" value="{{ old('sku') }}" list="sku-options" required autocomplete="off"></label>
+                        <label class="field"><span>Price</span><input type="text" name="price" value="{{ old('price') }}" inputmode="decimal" required placeholder="149.50"></label>
+                    </div>
+                    <div class="row">
+                        <label class="field"><span>From (optional)</span><input type="date" name="valid_from" value="{{ old('valid_from') }}"></label>
+                        <label class="field"><span>Until (optional)</span><input type="date" name="valid_until" value="{{ old('valid_until') }}"></label>
+                    </div>
+                    <label class="field"><span>Note (optional)</span><input type="text" name="note" value="{{ old('note') }}" maxlength="200" placeholder="Agreement 2026"></label>
+                    <datalist id="sku-options">@foreach ($skuOptions as $option)<option value="{{ $option->sku }}">{{ $option->name }}</option>@endforeach</datalist>
+                    @foreach ($errors->price->all() as $message)<span class="error">{{ $message }}</span>@endforeach
+                    <div class="actions"><button>Add price</button> <span class="muted">The same SKU and dates again updates the price.</span></div>
+                </form>
+
+                <form method="post" action="{{ route('customers.prices.import', $customer) }}" enctype="multipart/form-data" class="fields" style="margin-top:16px;border-top:1px solid var(--line, #e5e5e5);padding-top:16px">@csrf
+                    <label class="field"><span>Import a price list (CSV)</span><input type="file" name="file" accept=".csv,.txt,text/csv" required></label>
+                    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="replace" value="1"> Remove agreed prices that aren't in the file</label>
+                    @foreach ($errors->import->all() as $message)<span class="error">{{ $message }}</span>@endforeach
+                    @if (session('import_errors'))
+                        <div class="flash error"><strong>Nothing was imported.</strong> Fix these rows and try again:
+                            <ul style="margin:6px 0 0;padding-left:18px">@foreach (session('import_errors') as $message)<li>{{ $message }}</li>@endforeach</ul>
+                        </div>
+                    @endif
+                    <div class="actions"><button class="secondary">Import</button>
+                        <span class="muted">Columns: sku, price, valid_from, valid_until, note. Dates like 2026-12-31. <a href="{{ route('customers.prices.export', $customer) }}">Download the current list</a> to start from.</span></div>
+                </form>
+            </section>
+
             <section class="card" id="details">
                 <h2>Details and links</h2>
                 <form method="post" action="{{ route('customers.update', $customer) }}" class="fields">@csrf @method('put')

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\CustomerController;
+use App\Http\Controllers\Admin\CustomerPriceController;
 use App\Http\Controllers\Admin\TierController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FortnoxConnectionController;
@@ -48,4 +49,8 @@ Route::middleware(HorizonBasicAuth::class)->group(function () {
     Route::post('customers/{customer}/tiers', [CustomerController::class, 'assignTier'])->name('customers.tiers.store');
     Route::delete('customers/{customer}/tiers/{tier}', [CustomerController::class, 'removeTier'])->name('customers.tiers.destroy');
     Route::post('customers/{customer}/find-in-woo', [CustomerController::class, 'findInWoo'])->name('customers.find-in-woo');
+    Route::post('customers/{customer}/prices', [CustomerPriceController::class, 'store'])->name('customers.prices.store');
+    Route::delete('customers/{customer}/prices/{price}', [CustomerPriceController::class, 'destroy'])->name('customers.prices.destroy');
+    Route::post('customers/{customer}/prices/import', [CustomerPriceController::class, 'import'])->name('customers.prices.import');
+    Route::get('customers/{customer}/prices.csv', [CustomerPriceController::class, 'export'])->name('customers.prices.export');
 });
