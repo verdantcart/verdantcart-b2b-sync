@@ -8,10 +8,11 @@ use App\Services\Pricing\PriceResolver;
 use Illuminate\Support\Carbon;
 
 /**
- * Prices the line items of a received WooCommerce order with the B2B customer's tier.
+ * Prices the line items of a received WooCommerce order with PriceResolver's rule: the
+ * customer's fixed price for the product, else their tier, else list price.
  *
- * - The tier is the one valid when the order was placed (received_at), not "now",
- *   so re-running an old order after a campaign ended gives the same result.
+ * - Fixed prices and tiers are the ones valid when the order was placed (received_at), not
+ *   "now", so re-running an old order after a campaign ended gives the same result.
  * - Unknown customers (guest checkout, not in b2b_customers) pay list price.
  * - Every line must match a known SKU; otherwise the whole order is unpriceable.
  * - Woo's own charged price is kept next to ours, so differences are visible.
@@ -37,7 +38,6 @@ class OrderPricer
 
         $customer = $order->customer;
         $at = $order->received_at ?? Carbon::now();
-        $tier = $customer?->is_active ? $this->prices->effectiveTier($customer, $at) : null;
 
         $skus = $this->matchSkus($items);
         $missing = collect($items)->reject(fn (array $item, int $i) => isset($skus[$i]))
@@ -48,6 +48,7 @@ class OrderPricer
             throw new UnpriceableOrderException('Unknown SKU: '.$missing->implode(', ').'. Add it to the catalogue (or update the product in WooCommerce) and retry.');
         }
 
+        $quotes = $customer?->is_active ? $this->prices->quoteMany($customer, collect($skus)->unique('id')->values(), $at) : [];
         $includesVat = $order->pricesIncludeVat();
         $subtotalCents = 0;
         $differenceCents = 0;
@@ -55,8 +56,9 @@ class OrderPricer
         foreach ($items as $i => $item) {
             $sku = $skus[$i];
             $quantity = (int) $item['quantity'];
-            $baseCents = PriceResolver::toCents($sku->base_price);
-            $unitCents = $tier ? PriceResolver::applyDiscount($baseCents, (string) $tier->discount_percent) : $baseCents;
+            $quote = $quotes[$sku->sku] ?? $this->prices->quoteForTier($sku, null);
+            $baseCents = PriceResolver::toCents($quote->basePrice);
+            $unitCents = PriceResolver::toCents($quote->unitPrice);
             $lineCents = $unitCents * $quantity;
             $subtotalCents += $lineCents;
 
@@ -71,8 +73,9 @@ class OrderPricer
                 'name' => $item['name'] ?? $sku->name,
                 'quantity' => $quantity,
                 'base_price' => PriceResolver::fromCents($baseCents),
-                'tier' => $tier?->slug,
-                'discount_percent' => $tier ? (string) $tier->discount_percent : '0.00',
+                'rule' => $quote->rule(),
+                'tier' => $quote->tier?->slug,
+                'discount_percent' => $quote->tier ? (string) $quote->tier->discount_percent : '0.00',
                 'unit_price' => PriceResolver::fromCents($unitCents),
                 'line_total' => PriceResolver::fromCents($lineCents),
                 'woo_line_total' => PriceResolver::fromCents($wooLineCents),
@@ -84,7 +87,7 @@ class OrderPricer
             'lines' => $lines,
             'subtotal' => PriceResolver::fromCents($subtotalCents),
             'difference' => PriceResolver::fromCents($differenceCents),
-            'tier' => $tier?->slug,
+            'tier' => collect($lines)->pluck('tier')->filter()->first(),
             'prices_include_vat' => $includesVat,
         ];
     }

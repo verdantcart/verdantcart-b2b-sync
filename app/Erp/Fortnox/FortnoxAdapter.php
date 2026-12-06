@@ -50,6 +50,7 @@ class FortnoxAdapter implements ErpAdapter
 
         $shipping = $order->woo_payload['shipping'] ?? [];
         $tiers = collect($order->priced_lines)->pluck('tier')->filter()->unique()->implode(', ');
+        $fixed = collect($order->priced_lines)->where('rule', 'fixed')->pluck('sku')->unique()->implode(', ');
 
         $response = $this->client->post('orders', ['Order' => array_filter([
             'CustomerNumber' => $customerNumber,
@@ -58,7 +59,7 @@ class FortnoxAdapter implements ErpAdapter
             'VATIncluded' => $order->pricesIncludeVat(),
             'YourOrderNumber' => (string) $order->woo_order_id,
             'ExternalInvoiceReference1' => self::reference($order),
-            'Remarks' => 'Imported by VerdantCart B2B Sync'.($tiers ? ". Price tier: {$tiers}" : ''),
+            'Remarks' => mb_substr('Imported by VerdantCart B2B Sync'.($tiers ? ". Price tier: {$tiers}" : '').($fixed ? ". Agreed price: {$fixed}" : ''), 0, 1024),
             'DeliveryName' => trim(($shipping['company'] ?? '') ?: trim(($shipping['first_name'] ?? '').' '.($shipping['last_name'] ?? ''))) ?: null,
             'DeliveryAddress1' => $shipping['address_1'] ?? null,
             'DeliveryZipCode' => $shipping['postcode'] ?? null,

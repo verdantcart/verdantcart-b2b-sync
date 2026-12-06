@@ -99,7 +99,7 @@
                         <thead><tr><th>SKU</th><th class="num">List</th><th class="num">Their price</th></tr></thead>
                         <tbody>
                         @foreach ($quotes as $quote)
-                            <tr><td>{{ $quote->sku }}</td><td class="num">{{ $quote->basePrice }}</td><td class="num"><strong>{{ $quote->unitPrice }}</strong></td></tr>
+                            <tr><td>{{ $quote->sku }}</td><td class="num">{{ $quote->basePrice }}</td><td class="num"><strong>{{ $quote->unitPrice }}</strong>@if ($quote->fixed) <span class="pill done" title="Agreed price{{ $quote->fixed->valid_until ? ', until '.$quote->fixed->valid_until->timezone(config('app.display_timezone'))->format('Y-m-d') : '' }}">agreed</span>@endif</td></tr>
                         @endforeach
                         </tbody>
                     </table>

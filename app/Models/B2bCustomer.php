@@ -33,6 +33,12 @@ class B2bCustomer extends Model
             ->withTimestamps();
     }
 
+    /** @return HasMany<CustomerPrice, $this> */
+    public function customerPrices(): HasMany
+    {
+        return $this->hasMany(CustomerPrice::class);
+    }
+
     /** @return HasMany<OrderLog, $this> */
     public function orders(): HasMany
     {

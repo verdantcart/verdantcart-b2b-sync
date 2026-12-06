@@ -60,7 +60,7 @@ class StorefrontPriceApiTest extends TestCase
             ->assertJsonPath('meta.cache_ttl', 300);
     }
 
-    public function test_tier_is_looked_up_once_however_many_skus_are_asked_for(): void
+    public function test_tier_and_fixed_prices_are_looked_up_once_however_many_skus_are_asked_for(): void
     {
         ProductSku::factory()->count(40)->create();
         $skus = ProductSku::pluck('sku')->implode(',');
@@ -71,7 +71,7 @@ class StorefrontPriceApiTest extends TestCase
         $queries = collect(DB::getQueryLog())->pluck('query')
             ->reject(fn (string $sql) => str_contains($sql, 'personal_access_tokens') || str_contains($sql, '"users"'));
 
-        $this->assertLessThanOrEqual(3, $queries->count(), $queries->implode("\n"));
+        $this->assertLessThanOrEqual(4, $queries->count(), $queries->implode("\n")); // customer, tier, SKUs, fixed prices
     }
 
     public function test_unknown_or_inactive_customer_is_not_b2b_so_the_shop_keeps_its_own_price(): void

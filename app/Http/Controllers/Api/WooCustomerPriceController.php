@@ -15,8 +15,8 @@ use Illuminate\Validation\ValidationException;
  * Prices for the shop front: what a logged-in WooCommerce customer pays for a batch of SKUs.
  *
  * Called by the "VerdantCart B2B Prices" WordPress plugin for product pages, cart and checkout.
- * It uses the same PriceResolver as order sync, so the price shown in the shop is the price
- * that ends up on the Fortnox order. Shoppers who are not active B2B customers get
+ * It uses the same PriceResolver as order sync (fixed price, else tier, else list price), so
+ * the price shown in the shop is the price that ends up on the Fortnox order. Shoppers who are not active B2B customers get
  * `is_b2b: false` and no prices, which tells the plugin to keep WooCommerce's own price.
  */
 class WooCustomerPriceController extends Controller
@@ -44,10 +44,9 @@ class WooCustomerPriceController extends Controller
             ]);
         }
 
-        $tier = $prices->effectiveTier($customer, now());
-        $quotes = ProductSku::whereIn('sku', $skus)->get()
-            ->mapWithKeys(fn (ProductSku $sku) => [$sku->sku => $prices->quoteForTier($sku, $tier)])
-            ->all();
+        $now = now();
+        $tier = $prices->effectiveTier($customer, $now);
+        $quotes = $prices->quoteManyWithTier($customer, ProductSku::whereIn('sku', $skus)->get(), $now, $tier);
 
         return response()->json([
             'data' => [
@@ -63,6 +62,7 @@ class WooCustomerPriceController extends Controller
                     'currency' => $quote->currency,
                     'base_price' => $quote->basePrice,
                     'unit_price' => $quote->unitPrice,
+                    'rule' => $quote->rule(), // fixed, tier or list
                 ])->all(),
                 'missing' => $skus->diff(array_keys($quotes))->values()->all(),
             ],
