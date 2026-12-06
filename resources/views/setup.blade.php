@@ -182,6 +182,7 @@
 
                     @case('products')
                         <p>Every product and variation with a SKU is copied from WooCommerce, then linked to the Fortnox article with the same number. Stock in the shop follows Fortnox only for linked products.</p>
+                        <p class="muted">First time? Run the <a href="{{ route('setup.readiness') }}">readiness check</a>: it lists products without a SKU, duplicate SKUs and SKUs Fortnox doesn't know, before anything is imported.</p>
                         @if (! $step['ready'])
                             <p class="muted">Connect WooCommerce and log in to Fortnox first.</p>
                         @else

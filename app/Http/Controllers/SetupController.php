@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\CheckReadiness;
 use App\Jobs\ImportCatalogue;
 use App\Jobs\ImportErpCustomers;
 use App\Models\AppSetting;
@@ -166,6 +167,25 @@ class SetupController extends Controller
         ImportErpCustomers::dispatch();
 
         return $this->back('customers', 'status', 'Import started. This page updates by itself.');
+    }
+
+    /** The readiness report: problems in the shop and Fortnox, found before anything syncs. */
+    public function readiness(): View
+    {
+        return view('setup.readiness', [
+            'status' => ImportStatus::get(CheckReadiness::STATUS),
+            'ready' => $this->guide->canReadShopAndErp(),
+        ]);
+    }
+
+    public function runReadiness(): RedirectResponse
+    {
+        if (! ImportStatus::isBusy(ImportStatus::get(CheckReadiness::STATUS))) {
+            ImportStatus::queued(CheckReadiness::STATUS);
+            CheckReadiness::dispatch();
+        }
+
+        return redirect()->route('setup.readiness');
     }
 
     public function createToken(): RedirectResponse

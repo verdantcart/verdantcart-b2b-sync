@@ -344,6 +344,12 @@ class SetupGuide
 
     // --- Helpers ---------------------------------------------------------------------------
 
+    /** Both the shop and the ERP can be read, so the readiness check can run. */
+    public function canReadShopAndErp(): bool
+    {
+        return $this->wooConfigured() && $this->erpReady();
+    }
+
     /** The ERP can be asked for articles and customers: the fake ERP, or Fortnox logged in. */
     private function erpReady(): bool
     {

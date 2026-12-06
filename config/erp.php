@@ -19,7 +19,7 @@ return [
         // Real-time events (php artisan fortnox:listen). Topics need the matching scope.
         'events' => [
             'url' => env('FORTNOX_EVENTS_URL', 'wss://ws.fortnox.se/topics-v1'),
-            'topics' => env('FORTNOX_EVENT_TOPICS', 'articles'),
+            'topics' => env('FORTNOX_EVENT_TOPICS', 'articles,warehouse-stockbalances'),
         ],
         'timeout' => (int) env('FORTNOX_TIMEOUT', 20),
     ],

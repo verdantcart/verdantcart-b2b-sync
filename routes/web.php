@@ -36,6 +36,8 @@ Route::middleware(HorizonBasicAuth::class)->prefix('setup')->name('setup')->cont
     Route::post('products/link', 'linkProducts')->name('.products.link');
     Route::post('customers/import', 'importCustomers')->name('.customers.import');
     Route::post('token', 'createToken')->name('.token');
+    Route::get('readiness', 'readiness')->name('.readiness');
+    Route::post('readiness', 'runReadiness')->name('.readiness.run');
 });
 
 // Price tiers and customers (with their WooCommerce and Fortnox links).
