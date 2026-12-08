@@ -153,6 +153,24 @@
                             @if ($step['check'] && $step['check']['error'] && session('step') !== 'fortnox')
                                 <p class="flash error">{{ $step['check']['error'] }}</p>
                             @endif
+                            @if ($step['login_lost'])
+                                <p class="flash error"><strong>The Fortnox login has expired or was revoked</strong> ({{ $when(\Illuminate\Support\Carbon::parse($step['login_lost']['at'])) }}). Orders, stock and customers can't reach Fortnox until someone logs in again: press <em>Log in again</em> below. This also happens when another installation logs in to the same Fortnox company.</p>
+                            @endif
+                            @php($listener = $step['listener'])
+                            @if ($listener)
+                                <dl>
+                                    <dt>Real-time events</dt>
+                                    <dd>
+                                        @if ($step['listener_running'])<span class="ok">✓</span> Listening to {{ implode(', ', $listener['topics'] ?? []) }}@if (! empty($listener['last_event_at'])) · last event {{ $when(\Illuminate\Support\Carbon::parse($listener['last_event_at'])) }}@endif
+                                        @elseif (($listener['state'] ?? null) === \App\Erp\Fortnox\Events\ListenerStatus::FAILED)<span class="bad">✕</span> Stopped {{ $when(\Illuminate\Support\Carbon::parse($listener['since'])) }}: {{ $listener['error'] }}
+                                        @elseif (($listener['state'] ?? null) === \App\Erp\Fortnox\Events\ListenerStatus::RECONNECTING)Reconnecting: {{ $listener['error'] }}
+                                        @else<span class="muted">Not running. Stock still catches up every night; start <code>php artisan fortnox:listen</code> for changes within seconds.</span>@endif
+                                    </dd>
+                                </dl>
+                                @if (($listener['state'] ?? null) === \App\Erp\Fortnox\Events\ListenerStatus::FAILED && ! $step['login_lost'])
+                                    <p class="muted">Once the cause is fixed, start it again (<code>php artisan fortnox:listen</code>). On the server it tries again by itself every 5 minutes.</p>
+                                @endif
+                            @endif
                             @unless ($step['connected_at'])
                                 <p>The company's Fortnox administrator logs in and approves the integration. Fortnox must know this return address: <code>{{ $step['redirect_uri'] }}</code></p>
                             @endunless
@@ -190,7 +208,7 @@
                             <dl>
                                 <dt>Products</dt><dd>{{ $step['total'] }} @if ($step['total'] > 0)({{ $step['total'] - $step['unlinked'] }} linked to Fortnox)@endif</dd>
                                 @if ($step['busy'])<dt>Now</dt><dd>{{ $step['status']['message'] ?? 'Working' }} … <a href="{{ route('setup') }}#products">refresh</a></dd>@endif
-                                @if ($result)<dt>Last import</dt><dd>{{ $result['imported'] }} imported, {{ $result['linked'] }} newly linked · {{ $when(\Illuminate\Support\Carbon::parse($step['status']['finished_at'])) }}</dd>@endif
+                                @if ($result)<dt>Last import</dt><dd>{{ $result['imported'] }} imported, {{ $result['linked'] }} newly linked @if (! empty($result['removed']))· {{ $result['removed'] }} no longer in the shop, switched off @endif· {{ $when(\Illuminate\Support\Carbon::parse($step['status']['finished_at'])) }}</dd>@endif
                             </dl>
                             @if (($step['status']['state'] ?? null) === 'failed' && session('step') !== 'products')
                                 <p class="flash error">{{ $step['status']['error'] }}</p>
@@ -282,6 +300,26 @@
                             <dt>API address</dt><dd><code>{{ $step['api_url'] }}</code></dd>
                             <dt>Token</dt><dd>{{ $step['tokens'] > 0 ? $step['tokens'].' active' : 'none yet' }}</dd>
                         </dl>
+                        @if ($step['token_list']->count() > 1 || ($step['token_list']->isNotEmpty() && ! session('new_token')))
+                            <table style="margin:0 0 12px">
+                                <thead><tr><th>Token</th><th>Created</th><th>Last used</th><th></th></tr></thead>
+                                <tbody>
+                                @foreach ($step['token_list'] as $token)
+                                    <tr>
+                                        <td>#{{ $token->id }}</td>
+                                        <td>{{ $when($token->created_at) }}</td>
+                                        <td>{!! $token->last_used_at ? e($when($token->last_used_at)) : '<span class="muted">never</span>' !!}</td>
+                                        <td class="num">
+                                            <form method="post" action="{{ route('setup.token.revoke', $token->id) }}" onsubmit="return confirm('Revoke token #{{ $token->id }}? A plugin using it will show normal prices.')">@csrf @method('delete')
+                                                <button class="link">Revoke</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                                </tbody>
+                            </table>
+                            <p class="muted" style="margin:0 0 12px">The plugin uses one token: the one used most recently. Revoke the others. The number before the <code>|</code> in a token is its #.</p>
+                        @endif
                         @if (session('new_token'))
                             <p class="flash status" role="status">Copy this token into the plugin now. It is stored hashed and cannot be shown again.</p>
                             <code class="token">{{ session('new_token') }}</code>

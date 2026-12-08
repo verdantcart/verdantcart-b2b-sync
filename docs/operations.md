@@ -21,14 +21,15 @@ Start Laragon (PostgreSQL and Redis), then from the project folder:
 powershell -ExecutionPolicy Bypass -File scripts\local.ps1
 ```
 
-This opens the **worker** and the **scheduler** in their own windows and runs the **web server** in the current one. Open http://127.0.0.1:8000. Run every other command in a new tab: typing in the server's or worker's window stops it.
+This opens the **worker**, the **scheduler** and, with `ERP_DRIVER=fortnox`, the **Fortnox listener** in their own windows, and runs the **web server** in the current one. Open http://127.0.0.1:8000. Run every other command in a new tab: typing in one of these windows stops it.
 
-For real-time stock, also run `php artisan fortnox:listen` in its own tab. It needs `FORTNOX_SCOPES` to include `warehouse` and the company to have the **Lager** licence; after changing the scopes, log in to Fortnox again in setup step 3.
+The listener brings stock changes from Fortnox within seconds. It needs `FORTNOX_SCOPES` to include `warehouse` and the company to have the **Lager** licence; after changing the scopes, log in to Fortnox again in setup step 3. If the login is lost it waits and tries again every 5 minutes, so it resumes by itself after the next login. Leave it out with `-NoListener`; a second installation (`-Database`) never gets one.
 
 - **No worker:** orders and stock updates wait in the queue; the dashboard shows *orders: n waiting*.
 - **No scheduler:** failed syncs are never retried, and the dashboard shows *no heartbeat yet*.
 - **"Not running: Redis / PostgreSQL":** the script checks both first. Open Laragon and click **Start All** (needed after every restart of the computer).
-- **After changing code:** close the worker window and start the script again. The worker keeps the old code in memory; the web server doesn't.
+- **No listener:** stock changes made in Fortnox reach the shop with the nightly catch-up (or on *Import again*) instead of within seconds.
+- **After changing code:** close the worker and listener windows and start the script again. The worker keeps the old code in memory; the web server doesn't.
 - Horizon can't run on Windows (no `pcntl`), which is why the script uses `queue:work`. Fly runs Horizon.
 
 ### A second, empty installation (testing from zero)
@@ -105,6 +106,7 @@ If the B2B Prices plugin changed, send customers the new zip. WordPress replaces
 | Dashboard | `https://b2b-<name>.fly.dev` | *orders waiting* keeps growing, *Worker last seen* is older than 10 minutes, or there are failed sync jobs. |
 | Failed jobs | `/sync-jobs` | Anything listed: the error says why, and **Retry** sends it again. |
 | Fortnox status | `fly ssh console -a b2b-acme -C "php artisan erp:status"` | After a Fortnox error: shows the company and any missing licence. |
+| Setup step 3 | `/setup` | Red when the Fortnox login is lost or the listener stopped with an error. It also shows when the listener last heard from Fortnox. |
 | Errors | Sentry, if `SENTRY_LARAVEL_DSN` is set | New issue types. |
 | Logs | `fly logs -a b2b-acme` | Investigating anything above. |
 
@@ -117,7 +119,9 @@ Test the alert mail on a new installation: `fly ssh console -a b2b-acme -C "php 
 | Re-send a failed order | **Failed jobs → Retry**, after fixing the cause. |
 | An order never arrived (webhook lost) | `php artisan woo:pull-order 1234` |
 | Re-queue everything waiting or failed | `php artisan sync:dispatch-pending --include-failed` |
-| New plugin token (lost, or a person left) | **Setup → Create another token**, paste it into the plugin. Delete old tokens with `php artisan tinker` if they may be misused. |
+| New plugin token (lost, or a person left) | **Setup → Create another token**, paste it into the plugin, then **Revoke** the old ones in the list (the one in use has the latest *Last used*). |
+| Stock or links look out of date | `php artisan catalogue:catch-up` does now what runs every night at 03:17 UTC: links waiting products and re-syncs all stock. |
+| Old products in the dashboard counts | **Setup → Bring in your products → Import again** switches off products no longer in the shop. |
 | Fortnox login expired or wrong company | The customer logs in again from **Setup → step 3**. Refresh tokens last 45 days and are renewed automatically while the app runs. |
 | Agreed prices for many customers | Customer page → **Agreed prices → Import a price list (CSV)**, one file per customer. |
 | Change the alert address | `fly secrets set B2B_ALERT_EMAIL=… -a b2b-acme` (restarts the app). |
@@ -129,6 +133,13 @@ On Fly, run artisan commands with `fly ssh console -a b2b-<name> -C "php artisan
 
 - **Database backups** are the database provider's: with Neon, point-in-time restore within the plan's history window. Check the window and region in the Neon console when you create the database, and write them down.
 - **Removing a customer:** `fly apps destroy b2b-<name>`, delete their database, delete `deploy/customers/<name>.fly.toml`, remove their redirect URI from the Fortnox integration, and ask them to delete the WooCommerce API key and the plugin.
+
+## The safety net behind real-time events
+
+- **Restarts:** the listener stores where it is in each topic and resumes there; Fortnox replays up to 14 days.
+- **Lost login:** the listener (with `--wait`, as on Fly and in `local.ps1`) checks again every 5 minutes and resumes after the next login. Setup step 3 is red meanwhile.
+- **Anything else missed** (a listener stopped for longer than 14 days, a lost webhook): `catalogue:catch-up` runs every night, links products still waiting for an article and re-syncs all stock.
+- **On Fly** the listener runs in the same machine as the web server and Horizon (supervisord, `[program:fortnox-listener]`). It's a single PHP process holding one connection; check the machine's memory with `fly status` / `fly machine status` after the first day, and move to 1 GB if 512 MB is tight.
 
 ## Known limits
 

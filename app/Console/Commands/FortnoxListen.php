@@ -32,13 +32,17 @@ use Throwable;
     {--topics= : Comma-separated topics (default: FORTNOX_EVENT_TOPICS)}
     {--from-now : Forget stored offsets and start with new events only}
     {--max-events=0 : Stop after this many events (0 = run until stopped)}
-    {--max-seconds=0 : Stop after this many seconds (0 = run until stopped)}')]
+    {--max-seconds=0 : Stop after this many seconds (0 = run until stopped)}
+    {--wait : When Fortnox is not connected or the login is lost, wait and try again instead of stopping (for servers)}')]
 #[Description('Listen to Fortnox events in real time (articles, stock, customers, …)')]
 class FortnoxListen extends Command
 {
     public const BACKOFF_SECONDS = [5, 10, 30, 60];
 
     public const PING_EVERY_SECONDS = 30;
+
+    /** With --wait: how long to wait before trying again after the login was lost. */
+    public const WAIT_SECONDS = 300;
 
     /** Reconnect this long before the access token expires. */
     public const TOKEN_MARGIN_SECONDS = 120;
@@ -50,22 +54,44 @@ class FortnoxListen extends Command
     public function handle(FortnoxClient $fortnox, Connector $connector, OffsetStore $offsets): int
     {
         if (config('erp.driver') !== FortnoxClient::DRIVER) {
+            if ($this->option('wait')) {
+                // A server without Fortnox (the demo): nothing to listen to, and nothing wrong.
+                $this->components->info('Not using Fortnox (ERP_DRIVER='.config('erp.driver').'): no events to listen to.');
+
+                return self::SUCCESS;
+            }
             $this->components->error('The event stream needs ERP_DRIVER=fortnox.');
 
             return self::FAILURE;
         }
+        if ($this->option('from-now')) {
+            $offsets->forget();
+        }
+        $this->startedAt = microtime(true);
+
+        // On a server (--wait) the listener never gives up: after a lost login it checks again
+        // every few minutes, so it resumes by itself once someone logs in on the setup page.
+        while (true) {
+            $result = $this->listenOnce($fortnox, $connector, $offsets);
+            if ($result === self::SUCCESS || ! $this->option('wait') || $this->limitReached()) {
+                return $result;
+            }
+            $this->line('  Trying again in '.(self::WAIT_SECONDS / 60).' minutes.');
+            Sleep::for(self::WAIT_SECONDS)->seconds();
+        }
+    }
+
+    private function listenOnce(FortnoxClient $fortnox, Connector $connector, OffsetStore $offsets): int
+    {
         if (! $fortnox->isConfigured() || $fortnox->connection() === null) {
-            $this->components->error('Fortnox is not connected. Log in to Fortnox on the setup page first.');
+            $message = 'Fortnox is not connected. Log in to Fortnox on the setup page first.';
+            ListenerStatus::failed($message);
+            $this->components->error($message);
 
             return self::FAILURE;
         }
 
         $topics = $this->topics();
-        if ($this->option('from-now')) {
-            $offsets->forget();
-        }
-
-        $this->startedAt = microtime(true);
         $failures = 0;
         $tokenRetried = false;
 
@@ -168,6 +194,7 @@ class FortnoxListen extends Command
                 if (microtime(true) - $lastPing >= self::PING_EVERY_SECONDS) {
                     $stream->ping();
                     $lastPing = microtime(true);
+                    ListenerStatus::seen(); // so the setup page can tell a running listener from a stopped one
                 }
             }
         } finally {

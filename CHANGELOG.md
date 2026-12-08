@@ -7,6 +7,9 @@ Real-time stock from Fortnox, shops with prices including VAT, a readiness check
 ### Real time
 - `php artisan fortnox:listen` keeps a connection to Fortnox's WebSocket events open and stores where it is, so it reconnects and continues after a restart. It renews the Fortnox login before it expires and stops with a clear error if the login has been revoked.
 - **New products link themselves:** a WooCommerce product whose SKU is a Fortnox article number (ignoring case, dashes, spaces and dots) is linked as soon as it's created, and a new Fortnox article is linked to the product that was waiting for it. Its stock then follows Fortnox. No *Import again* needed; looser matches are still only suggested on the setup page.
+- **Safety net:** the listener resumes from where it was after a restart (Fortnox replays 14 days), and with `--wait` (on Fly and in `local.ps1`) it waits out a lost login and resumes after the next one. A nightly `catalogue:catch-up` links products still waiting and re-syncs all stock, in case anything was missed.
+- `scripts/local.ps1` opens the Fortnox listener in its own window when `ERP_DRIVER=fortnox`; on Fly it runs under supervisord next to Horizon.
+- **Setup step 3 turns red** when the Fortnox login has expired or was revoked, or the listener stopped with an error, and shows when the listener last heard from Fortnox.
 - An order priced before its product was linked now reaches Fortnox on *Retry* once the product is linked (it used to keep the missing article number).
 - A stock change in Fortnox (topic `warehouse-stockbalances`) or a changed article updates that product's stock in WooCommerce within seconds, instead of waiting for a manual stock sync. Needs the `warehouse` scope and the Fortnox **Lager** licence.
 
@@ -20,6 +23,8 @@ Real-time stock from Fortnox, shops with prices including VAT, a readiness check
 - **Shops that enter prices including VAT are supported.** Each order says itself whether its prices include VAT, and reaches Fortnox the same way (`VATIncluded`), so the totals match. The price check compares like with like. Setup step 1 shows which mode the shop uses instead of stopping it.
 
 ### Onboarding
+- *Import again* switches off products that are no longer in the shop, so old or deleted products drop out of the dashboard and the stock syncs (their history is kept).
+- Setup step 8 lists the plugin tokens with when each was last used, and old ones can be revoked.
 - **Readiness check** at `/setup/readiness`, linked from the products step: before anything is imported it lists products without a SKU, the same SKU on several products, SKUs with no matching Fortnox article (with suggestions), Fortnox customers without an e-mail, and *Coming soon* mode, each with a link to where it's fixed. It only reads.
 
 ### Plugin

@@ -185,6 +185,16 @@ class SetupController extends Controller
         return redirect()->route('setup.readiness');
     }
 
+    /** Revoke a price-reading token, e.g. one created by mistake or from an old shop. */
+    public function revokeToken(int $token): RedirectResponse
+    {
+        $found = $this->guide->storefrontTokenList()->firstWhere('id', $token);
+        abort_if($found === null, 404);
+        $found->delete();
+
+        return redirect()->to(route('setup').'#token')->with('status', 'Token revoked. A plugin still using it now shows normal shop prices.');
+    }
+
     public function createToken(): RedirectResponse
     {
         $token = User::apiService()->createToken(SetupGuide::STOREFRONT_TOKEN_NAME, [SetupGuide::STOREFRONT_ABILITY]);

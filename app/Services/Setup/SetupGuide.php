@@ -2,6 +2,7 @@
 
 namespace App\Services\Setup;
 
+use App\Erp\Fortnox\Events\ListenerStatus;
 use App\Erp\Fortnox\FortnoxClient;
 use App\Erp\Fortnox\LicenceCheck;
 use App\Models\AppSetting;
@@ -14,6 +15,7 @@ use App\Services\WooCommerce\WooCommerceClient;
 use App\Services\WooCommerce\WooCommerceException;
 use App\Support\StockBuffer;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use Laravel\Sanctum\PersonalAccessToken;
 use Throwable;
@@ -225,10 +227,15 @@ class SetupGuide
         $configured = $usesFortnox && $fortnox->isConfigured();
         $connection = $configured ? $fortnox->connection() : null;
         $check = $connection ? $this->lastCheck(self::FORTNOX_CHECK) : null;
+        $loginLost = $connection ? FortnoxClient::loginLost() : null;
+        $listener = $connection ? ListenerStatus::get() : null;
 
         $state = match (true) {
             ! $usesFortnox, ! $configured => self::PROBLEM,
-            $connection === null, $check === null => self::TODO,
+            $connection === null => self::TODO,
+            $loginLost !== null => self::PROBLEM, // nothing reaches Fortnox until someone logs in again
+            ($listener['state'] ?? null) === ListenerStatus::FAILED => self::PROBLEM,
+            $check === null => self::TODO,
             LicenceCheck::passed($check) => self::DONE,
             default => self::PROBLEM,
         };
@@ -242,6 +249,9 @@ class SetupGuide
             'connected_at' => $connection?->connected_at,
             'redirect_uri' => (string) config('erp.fortnox.redirect_uri'),
             'check' => $check,
+            'login_lost' => $loginLost,
+            'listener' => $listener,
+            'listener_running' => $listener !== null && ListenerStatus::isRunning($listener),
         ];
     }
 
@@ -336,6 +346,7 @@ class SetupGuide
             'title' => 'Connect the B2B Prices plugin',
             'state' => $tokens > 0 ? self::DONE : self::TODO,
             'tokens' => $tokens,
+            'token_list' => $this->storefrontTokenList(),
             // Same localhost -> 127.0.0.1 swap as the webhook URL (Windows may resolve localhost to IPv6).
             'api_url' => preg_replace('#^(https?://)localhost\b#', '${1}127.0.0.1', rtrim((string) config('app.url'), '/')),
         ];
@@ -382,16 +393,28 @@ class SetupGuide
     /** Tokens of the API service user that may read storefront prices. */
     private function storefrontTokens(): int
     {
+        return $this->storefrontTokenList()->count();
+    }
+
+    /**
+     * The tokens that can read prices, newest first: the plugin uses one of them, and the rest
+     * can be revoked on the setup page.
+     *
+     * @return Collection<int, PersonalAccessToken>
+     */
+    public function storefrontTokenList(): Collection
+    {
         $owner = User::where('email', User::API_SERVICE_EMAIL)->first();
         if ($owner === null) {
-            return 0;
+            return collect();
         }
 
         return PersonalAccessToken::query()
             ->whereMorphedTo('tokenable', $owner)
-            ->get(['abilities'])
+            ->orderByDesc('id')
+            ->get(['id', 'name', 'abilities', 'created_at', 'last_used_at'])
             ->filter(fn (PersonalAccessToken $t) => in_array('*', $t->abilities ?? [], true)
                 || in_array(self::STOREFRONT_ABILITY, $t->abilities ?? [], true))
-            ->count();
+            ->values();
     }
 }

@@ -37,6 +37,7 @@ Route::middleware(HorizonBasicAuth::class)->prefix('setup')->name('setup')->cont
     Route::post('products/link', 'linkProducts')->name('.products.link');
     Route::post('customers/import', 'importCustomers')->name('.customers.import');
     Route::post('token', 'createToken')->name('.token');
+    Route::delete('token/{token}', 'revokeToken')->whereNumber('token')->name('.token.revoke');
     Route::get('readiness', 'readiness')->name('.readiness');
     Route::post('readiness', 'runReadiness')->name('.readiness.run');
 });

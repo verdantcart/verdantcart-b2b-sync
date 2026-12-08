@@ -3,6 +3,7 @@
 namespace App\Erp\Fortnox;
 
 use App\Erp\ErpException;
+use App\Models\AppSetting;
 use App\Models\ErpConnection;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
@@ -24,6 +25,9 @@ class FortnoxClient
     public const NO_LICENCE = 2001101;
 
     public const DRIVER = 'fortnox';
+
+    /** Set when Fortnox refuses the refresh token (expired or revoked login); cleared by a new login. */
+    public const LOGIN_LOST = 'fortnox.login_lost';
 
     private const RETRY_DELAYS_MS = [1000, 3000];
 
@@ -55,6 +59,8 @@ class FortnoxClient
     public function connect(string $code): ErpConnection
     {
         $tokens = $this->tokenRequest(['grant_type' => 'authorization_code', 'code' => $code, 'redirect_uri' => $this->config['redirect_uri']]);
+
+        AppSetting::write(self::LOGIN_LOST, null);
 
         return ErpConnection::updateOrCreate(['driver' => self::DRIVER], [
             'access_token' => $tokens['access_token'],
@@ -146,6 +152,28 @@ class FortnoxClient
      * refresh token; the others wait and then read the new tokens from the database.
      */
     public function refresh(bool $force = false): ErpConnection
+    {
+        try {
+            return $this->refreshTokens($force);
+        } catch (ErpException $e) {
+            if (str_contains($e->getMessage(), 'has expired or was revoked')) { // invalid_grant, see tokenRequest()
+                // Remembered outside the transaction, so the setup page can say so.
+                AppSetting::write(self::LOGIN_LOST, ['at' => now()->toIso8601String(), 'error' => $e->getMessage()]);
+            }
+
+            throw $e;
+        }
+    }
+
+    /** The login is gone: Fortnox refused the refresh token. Null while it works. */
+    public static function loginLost(): ?array
+    {
+        $lost = AppSetting::read(self::LOGIN_LOST);
+
+        return is_array($lost) ? $lost : null;
+    }
+
+    private function refreshTokens(bool $force): ErpConnection
     {
         return Cache::lock('fortnox:token-refresh', 30)->block(20, function () use ($force) {
             return DB::transaction(function () use ($force) {

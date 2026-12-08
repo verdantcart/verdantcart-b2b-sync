@@ -15,7 +15,9 @@ use App\Services\WooCommerce\WooCommerceClient;
  *   3. only linked products get a stock sync, so stock in the shop follows Fortnox
  *      and nothing is pushed for a product Fortnox doesn't know
  *
- * Safe to run again: existing products are updated, links are never changed.
+ * Safe to run again: existing products are updated, links are never changed. Products that are
+ * no longer in the shop at all (deleted, or left from earlier test data) are switched off here,
+ * so they drop out of the dashboard and the stock syncs; their history is kept.
  */
 class CatalogueImporter
 {
@@ -29,13 +31,13 @@ class CatalogueImporter
 
     /**
      * @param  null|callable(string): void  $progress
-     * @return array{imported: int, skipped: int, linked: int, linked_before: int, unlinked: int, unlinked_list: list<array{id: int, sku: string, name: string, suggestion: ?string}>, stock_syncs: int}
+     * @return array{imported: int, removed: int, skipped: int, linked: int, linked_before: int, unlinked: int, unlinked_list: list<array{id: int, sku: string, name: string, suggestion: ?string}>, stock_syncs: int}
      */
     public function run(WooCommerceClient $woo, ErpAdapter $erp, ?callable $progress = null): array
     {
         $progress ??= fn () => null;
         $imported = $skipped = 0;
-        $gtins = [];
+        $gtins = $seen = [];
 
         foreach ($woo->paginate('products', ['status' => 'any']) as $product) {
             $rows = ($product['type'] ?? null) === 'variable'
@@ -54,12 +56,16 @@ class CatalogueImporter
                     continue;
                 }
                 $imported++;
+                $seen[] = $sku->id;
                 if ($gtin = $row['global_unique_id'] ?? null) {
                     $gtins[$sku->id] = (string) $gtin;
                 }
             }
             $progress("{$imported} products imported");
         }
+
+        // Only after the whole shop was read (a failed page throws), and never for an empty answer.
+        $removed = $seen === [] ? 0 : ProductSku::where('is_active', true)->whereNotIn('id', $seen)->update(['is_active' => false]);
 
         $progress('Matching products with Fortnox articles');
         $unlinkedSkus = ProductSku::whereNull('fortnox_article_number')->orderBy('sku')->get();
@@ -92,6 +98,7 @@ class CatalogueImporter
                 'id' => $s->id, 'sku' => $s->sku, 'name' => (string) $s->name, 'suggestion' => $match['suggested'][$s->id] ?? null,
             ])->all(),
             'stock_syncs' => $stockSyncs,
+            'removed' => $removed,
         ];
     }
 }
