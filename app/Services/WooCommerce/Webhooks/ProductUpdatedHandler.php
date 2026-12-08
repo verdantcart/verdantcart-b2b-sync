@@ -2,6 +2,7 @@
 
 namespace App\Services\WooCommerce\Webhooks;
 
+use App\Jobs\LinkProductToArticle;
 use App\Models\ProductSku;
 use App\Services\Inventory\InventorySyncRequester;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -9,7 +10,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * product.created / product.updated: keep the SKU catalogue in step with WooCommerce and
- * queue an inventory sync for that SKU.
+ * queue an inventory sync for that SKU. A product not linked to a Fortnox article yet is
+ * matched to one in the background (LinkProductToArticle).
  *
  * Stock itself is owned by the ERP (inventory_cache.warehouse_quantity), so the stock number
  * Woo reports is only recorded on the sync job, never written to the buffer here.
@@ -77,6 +79,10 @@ class ProductUpdatedHandler
     private function record(array $product, string $sku): array
     {
         $productSku = $this->upsert($product, $sku);
+
+        if ($productSku->fortnox_article_number === null) {
+            LinkProductToArticle::dispatch($productSku->id)->afterCommit(); // a new product links itself
+        }
 
         $result = $this->inventory->request($productSku, [
             'source' => 'webhook',

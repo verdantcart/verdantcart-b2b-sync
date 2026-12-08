@@ -46,6 +46,17 @@ class FakeErpAdapter implements ErpAdapter
             ->map(fn (ProductSku $s) => new ErpArticle($s->fortnox_article_number ?? $s->sku, (string) $s->name));
     }
 
+    public function findArticle(string $number): ?ErpArticle
+    {
+        foreach ($this->pullArticles() as $article) {
+            if (mb_strtoupper($article->number) === mb_strtoupper($number)) {
+                return $article;
+            }
+        }
+
+        return null;
+    }
+
     public function stockLevels(array $articleNumbers): array
     {
         return [];

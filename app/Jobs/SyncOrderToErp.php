@@ -5,8 +5,10 @@ namespace App\Jobs;
 use App\Erp\ErpAdapter;
 use App\Erp\ErpException;
 use App\Models\OrderLog;
+use App\Models\ProductSku;
 use App\Models\SyncJob;
 use App\Services\Alerts\Alerter;
+use App\Services\Catalogue\ArticleLinker;
 use App\Services\Orders\OrderPricer;
 use App\Services\Orders\UnpriceableOrderException;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -51,6 +53,7 @@ class SyncOrderToErp implements ShouldQueue
             }
 
             if ($order->erp_document_number === null) {
+                $this->fillArticleNumbers($order, $erp);
                 $documentNumber = $this->pushOnce($syncJob, $order, $erp);
                 $order->update([
                     'status' => OrderLog::STATUS_SYNCED,
@@ -101,6 +104,40 @@ class SyncOrderToErp implements ShouldQueue
         $syncJob->update(['payload' => array_merge($syncJob->payload ?? [], ['erp_push_started_at' => now()->toIso8601String()])]);
 
         return $erp->pushOrder($order);
+    }
+
+    /**
+     * Lines priced before their product was linked to a Fortnox article get the article now:
+     * linked since (by hand or automatically), or linked here as a last try. Prices are not
+     * touched, so a retry after linking sends exactly the order that was priced.
+     */
+    private function fillArticleNumbers(OrderLog $order, ErpAdapter $erp): void
+    {
+        $lines = $order->priced_lines ?? [];
+        $missing = collect($lines)->filter(fn (array $line) => empty($line['fortnox_article_number']))->pluck('sku')->unique();
+        if ($missing->isEmpty()) {
+            return;
+        }
+
+        $skus = ProductSku::whereIn('sku', $missing)->get()->keyBy('sku');
+        foreach ($skus as $sku) {
+            if ($sku->fortnox_article_number === null) {
+                app(ArticleLinker::class)->linkProduct($sku, $erp);
+                $sku->refresh();
+            }
+        }
+
+        $filled = array_map(function (array $line) use ($skus) {
+            if (empty($line['fortnox_article_number']) && $number = $skus->get($line['sku'])?->fortnox_article_number) {
+                $line['fortnox_article_number'] = $number;
+            }
+
+            return $line;
+        }, $lines);
+
+        if ($filled !== $lines) {
+            $order->update(['priced_lines' => $filled]);
+        }
     }
 
     /** A crash outside our own error handling: record it so the row does not stay "running". */

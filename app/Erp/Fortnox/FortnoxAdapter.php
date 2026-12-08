@@ -11,6 +11,9 @@ use Illuminate\Support\Carbon;
 
 class FortnoxAdapter implements ErpAdapter
 {
+    /** Fortnox's "no such article" error codes (it may answer 400 or 404). */
+    private const ARTICLE_NOT_FOUND = [2000428, 2000433];
+
     public function __construct(private readonly FortnoxClient $client) {}
 
     public function name(): string
@@ -141,6 +144,26 @@ class FortnoxAdapter implements ErpAdapter
             }
             $totalPages = (int) ($response['MetaInformation']['@TotalPages'] ?? 1);
         } while ($page++ < $totalPages);
+    }
+
+    /** GET /3/articles/{n}; null when Fortnox has no article with that number. */
+    public function findArticle(string $number): ?ErpArticle
+    {
+        try {
+            $a = $this->client->get('articles/'.rawurlencode($number))['Article'] ?? null;
+        } catch (ErpException $e) {
+            if ($e->status === 404 || in_array($e->errorCode, self::ARTICLE_NOT_FOUND, true)) {
+                return null;
+            }
+            throw $e;
+        }
+
+        return $a ? new ErpArticle(
+            number: (string) $a['ArticleNumber'],
+            description: (string) ($a['Description'] ?? ''),
+            ean: ($a['EAN'] ?? null) ?: null,
+            active: ! ($a['Expired'] ?? false),
+        ) : null;
     }
 
     /**

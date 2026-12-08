@@ -121,7 +121,7 @@ Test the alert mail on a new installation: `fly ssh console -a b2b-acme -C "php 
 | Fortnox login expired or wrong company | The customer logs in again from **Setup → step 3**. Refresh tokens last 45 days and are renewed automatically while the app runs. |
 | Agreed prices for many customers | Customer page → **Agreed prices → Import a price list (CSV)**, one file per customer. |
 | Change the alert address | `fly secrets set B2B_ALERT_EMAIL=… -a b2b-acme` (restarts the app). |
-| New products not linked | **Setup → Bring in your products → Import again**. |
+| New products not linked | They link themselves when the SKU is the article number (ignoring case, dashes, spaces). Otherwise **Setup → Bring in your products → Import again** and confirm the suggestion, then **Retry** any failed order. |
 
 On Fly, run artisan commands with `fly ssh console -a b2b-<name> -C "php artisan …"`.
 
@@ -134,7 +134,7 @@ On Fly, run artisan commands with `fly ssh console -a b2b-<name> -C "php artisan
 
 - **VAT rates must match.** Prices go to Fortnox the way the shop enters them, including or excluding VAT (`VATIncluded` follows each order's own `prices_include_tax`). Fortnox applies each article's own VAT rate, so an article whose rate differs from its WooCommerce tax class gives a different total.
 - **One shop and one Fortnox company per installation, and one installation per Fortnox company.** Logging in to the same Fortnox company from a second installation (for example a test from zero) revokes the first one's login: `fortnox:listen` and order sync stop with *log in to Fortnox again*.
-- **New products need linking.** A product created after setup is linked to its Fortnox article by *Import again*; until then, orders containing it fail with a clear error.
+- **Loosely matching numbers need a person.** A new product links itself to the Fortnox article with the same number (ignoring case, dashes, spaces and dots), from the product webhook or from Fortnox's article event. A looser match such as `VC-KAF-4735` and `KAF4735` is only suggested on the setup page; until it's confirmed, orders containing the product fail with a clear error, and *Retry* sends them once it's linked.
 - **Customers come from Fortnox by e-mail.** Fortnox customers without an e-mail are skipped and must be added by hand.
 - **The plugin caches prices for 5 minutes,** including "not a B2B customer". A newly linked customer may see normal prices for up to 5 minutes.
 - **A shop in *Coming soon* mode** hides products from customers, so they can't see their prices.

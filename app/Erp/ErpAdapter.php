@@ -49,6 +49,12 @@ interface ErpAdapter
     public function pullArticles(): iterable;
 
     /**
+     * One article by its exact number, or null when the ERP has no such article. Used to link a
+     * new product straight away, without reading the whole article register.
+     */
+    public function findArticle(string $number): ?ErpArticle;
+
+    /**
      * Sellable stock per article, as the ERP sees it. Articles the ERP does not stock-manage
      * are left out; an empty result means "no ERP stock data, keep what you have".
      *

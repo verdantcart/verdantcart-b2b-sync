@@ -91,7 +91,9 @@ Edit the tier under **Tiers**. New orders use the new discount right away; the s
 
 ### New products
 
-Give the product the same SKU as its Fortnox article number. Then press **Import again** under *Bring in your products* on the setup page, so it is linked to its article. Until it is linked, an order containing that product can't be sent to Fortnox: you'll get an e-mail, and the product is listed on the setup page.
+Give the product the same SKU as its Fortnox article number (dashes, spaces and upper or lower case don't matter). It links itself to the article within a minute, whether you create the product in WooCommerce or the article in Fortnox first, and its stock then follows Fortnox.
+
+If the SKU and the article number differ more than that, for example `VC-KAF-4735` and `KAF4735`, link it by hand: press **Import again** under *Bring in your products* on the setup page and confirm the suggestion. Until a product is linked, an order containing it can't be sent to Fortnox: you'll get an e-mail. Once it's linked, press **Retry** on the order under *Failed jobs*.
 
 ## When something goes wrong
 

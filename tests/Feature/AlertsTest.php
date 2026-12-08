@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Erp\ErpAdapter;
+use App\Erp\ErpArticle;
 use App\Erp\ErpException;
 use App\Jobs\SyncOrderToErp;
 use App\Models\B2bCustomer;
@@ -78,6 +79,11 @@ class AlertsTest extends TestCase
             public function pullArticles(): iterable
             {
                 return [];
+            }
+
+            public function findArticle(string $number): ?ErpArticle
+            {
+                return null;
             }
 
             public function stockLevels(array $articleNumbers): array

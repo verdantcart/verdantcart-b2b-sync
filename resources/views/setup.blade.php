@@ -219,7 +219,7 @@
                                         @if ($step['unlinked'] > count($step['unlinked_list']))<span class="muted">{{ $step['unlinked'] - count($step['unlinked_list']) }} more after these.</span>@endif</div>
                                 </form>
                             @elseif ($step['unlinked'] > 0 && ! $step['busy'])
-                                <p class="flash error">{{ $step['unlinked'] }} {{ Str::plural('product', $step['unlinked']) }} not linked to a Fortnox article. Import again to see them.</p>
+                                <p class="flash error">{{ $step['unlinked'] }} {{ Str::plural('product', $step['unlinked']) }} not linked to a Fortnox article. Products link themselves when the SKU is the article number; for the rest, import again to see suggestions.</p>
                             @endif
 
                             @unless ($step['busy'])

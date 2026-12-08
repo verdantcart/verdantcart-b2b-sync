@@ -6,6 +6,8 @@ Real-time stock from Fortnox, shops with prices including VAT, a readiness check
 
 ### Real time
 - `php artisan fortnox:listen` keeps a connection to Fortnox's WebSocket events open and stores where it is, so it reconnects and continues after a restart. It renews the Fortnox login before it expires and stops with a clear error if the login has been revoked.
+- **New products link themselves:** a WooCommerce product whose SKU is a Fortnox article number (ignoring case, dashes, spaces and dots) is linked as soon as it's created, and a new Fortnox article is linked to the product that was waiting for it. Its stock then follows Fortnox. No *Import again* needed; looser matches are still only suggested on the setup page.
+- An order priced before its product was linked now reaches Fortnox on *Retry* once the product is linked (it used to keep the missing article number).
 - A stock change in Fortnox (topic `warehouse-stockbalances`) or a changed article updates that product's stock in WooCommerce within seconds, instead of waiting for a manual stock sync. Needs the `warehouse` scope and the Fortnox **Lager** licence.
 
 ### Prices

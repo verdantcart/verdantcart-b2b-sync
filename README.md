@@ -254,7 +254,7 @@ Interested? **support@verdantcart.ai**
 
 Known limits are listed in the [operations guide](docs/operations.md#known-limits); the main ones: VAT rates must be the same in Fortnox and WooCommerce, and one shop and one Fortnox company per installation.
 
-**v1.1** (in progress): real-time stock from Fortnox, prices including VAT, the readiness check and agreed prices per customer are built; linking new products automatically and the listener's safety net are next. See the [changelog](CHANGELOG.md).
+**v1.1** (in progress): real-time stock from Fortnox, new products that link themselves, prices including VAT, the readiness check and agreed prices per customer are built; the listener's safety net is next. See the [changelog](CHANGELOG.md).
 
 Planned after that: Fortnox customer creation from Woo, more ERP adapters.
 
