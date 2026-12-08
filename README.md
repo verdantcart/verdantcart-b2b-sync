@@ -37,6 +37,8 @@ A wholesale brand on WooCommerce sells to shops and cafés, not consumers. Every
 | **Reliability** | Duplicate webhooks are ignored, retries use exponential backoff, a crash mid-push never creates a second Fortnox order, and failed jobs wait on a page with a *Retry* button. |
 | **Tier API** | Token-protected REST API (`/api/tiers`, `/api/customers/{id}/tier`, `/api/customers/{id}/price/{sku}`) for other systems that need the B2B price. |
 | **Storefront prices** | `GET /api/woo-customers/{wooId}/prices?skus=A,B,C` returns a logged-in shop customer's prices for up to 100 SKUs in one call, from the same price rules as order sync, so the shop and the Fortnox order always agree. |
+| **Agreed prices** | A fixed price per customer and product, optionally with dates, that wins over the tier. Entered on the customer page or imported from a CSV price list. |
+| **Real-time stock** | `fortnox:listen` follows Fortnox's WebSocket events, so a stock change in Fortnox reaches WooCommerce within seconds. |
 | **Price check** | Every order compares what WooCommerce charged with the B2B price. Any difference (for example the shop charged list price while B2B Sync was unreachable) is logged and listed on the dashboard; Fortnox always gets the agreed B2B price. |
 
 ## Architecture
@@ -124,7 +126,7 @@ php artisan woo:webhooks             # registers the webhooks and generates WOO_
 
 # Fortnox: create an integration in Fortnox's Developer Portal
 #   redirect URI: http://127.0.0.1:8000/fortnox/callback
-#   scopes:       Artikel, Företagsinformation, Kund, Order
+#   scopes:       Artikel, Företagsinformation, Kund, Order, Lager (for real-time stock)
 # add FORTNOX_CLIENT_ID / FORTNOX_CLIENT_SECRET and ERP_DRIVER=fortnox to .env, open /fortnox/connect, then
 php artisan erp:status               # shows the connected company
 php artisan erp:pull-customers       # links Fortnox customers by number, org number or e-mail
@@ -161,15 +163,15 @@ Everything about who pays what is managed in the app (admin login):
 
 - **Tiers** (`/tiers`): create, edit, switch off or delete a price tier. The list shows what each tier pays for an example product. A tier with customers can't be deleted, only switched off.
 - **Customers** (`/customers`): search by company, e-mail, org. number, WooCommerce ID or Fortnox number, and filter on *no price tier*, *not linked to WooCommerce* or *not in Fortnox*.
-- **Customer page**: the customer's details, their link to a WooCommerce customer (with *Find in WooCommerce* by e-mail) and a Fortnox customer, their tiers with optional start and end dates for campaigns, what they pay for a few products, and their latest orders.
+- **Customer page**: the customer's details, their link to a WooCommerce customer (with *Find in WooCommerce* by e-mail) and a Fortnox customer, their tiers with optional start and end dates for campaigns, their **agreed prices** (added by hand or imported from CSV), what they pay for a few products, and their latest orders.
 
-A customer in several tiers gets the valid tier with the highest priority. Dates are days in the shop's time zone, and an end date includes that day. Customers already in Fortnox can be imported with `php artisan erp:pull-customers`. The tier API (`/api/tiers`) keeps working for integrations.
+An agreed price for a product wins over the tier while it's valid. Otherwise a customer in several tiers gets the valid tier with the highest priority. Dates are days in the shop's time zone, and an end date includes that day. Customers already in Fortnox can be imported with `php artisan erp:pull-customers`. The tier API (`/api/tiers`) keeps working for integrations.
 
 ## Setup guide
 
-Open `/setup` (same admin login as Horizon) to take a new installation from an empty database to its first order without the terminal. Eight steps, each with a button:
+Open `/setup` (same admin login as Horizon) to take a new installation from an empty database to its first order without the terminal. A **readiness check** (`/setup/readiness`) lists what in the shop and Fortnox would cause trouble before anything is imported. Then eight steps, each with a button:
 
-1. **WooCommerce**: checks the store address and REST API key, and shows the product count and currency.
+1. **WooCommerce**: checks the store address and REST API key, and shows the product count, currency, and whether prices are entered including or excluding VAT (both work).
 2. **Webhooks**: registers `order.created`, `product.created` and `product.updated`, pointing at this installation.
 3. **Fortnox**: the customer's Fortnox administrator logs in, then a check confirms the company has the licences B2B Sync needs (see [Requirements in Fortnox](#requirements-in-fortnox)).
 4. **Stock buffer**: units held back from WooCommerce per product. Chosen before the products, so their first stock update uses it.
@@ -192,6 +194,7 @@ B2B Sync can only use the parts of Fortnox the customer's company has a licence 
 | Read and link customers | `customer` | Offert & Order *or* Fakturering |
 | Read articles | `article` | Offert & Order *or* Fakturering |
 | Stock levels (inventory buffer) | `article` (stock fields) | **Lager** as well, otherwise articles have no stock |
+| Real-time stock events (`fortnox:listen`) | `warehouse` | **Lager** |
 | Company name in `erp:status` | `companyinformation` | any |
 
 When the customer buys the integration from you rather than through Fortnox's own marketplace, their company also needs Fortnox's **Integration** licence (it covers any number of integrations). Prices: see [Fortnox prislista](https://www.fortnox.se/prislista). Sources: [Fortnox scopes](https://www.fortnox.se/developer/guides-and-good-to-know/scopes), [Fortnox partners and integrations](https://www.fortnox.se/om-fortnox/partners/integrationspartner).
@@ -251,7 +254,9 @@ Interested? **support@verdantcart.ai**
 
 Known limits are listed in the [operations guide](docs/operations.md#known-limits); the main ones: VAT rates must be the same in Fortnox and WooCommerce, and one shop and one Fortnox company per installation.
 
-Planned next: price lists per SKU (fixed prices on top of tier discounts), linking new products to Fortnox articles automatically, Fortnox customer creation from Woo, more ERP adapters.
+**v1.1** (in progress): real-time stock from Fortnox, prices including VAT, the readiness check and agreed prices per customer are built; linking new products automatically and the listener's safety net are next. See the [changelog](CHANGELOG.md).
+
+Planned after that: Fortnox customer creation from Woo, more ERP adapters.
 
 ## License
 

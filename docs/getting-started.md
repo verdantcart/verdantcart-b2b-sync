@@ -17,7 +17,7 @@ Check these first. Each one has stopped a real setup.
 
 | | What | Why |
 |---|---|---|
-| ☐ | **Fortnox licences:** *Offert & Order*, and *Lager* if Fortnox should control stock | Without them Fortnox refuses the orders. The setup page tells you which one is missing. |
+| ☐ | **Fortnox licences:** *Offert & Order*, and *Lager* if Fortnox should control stock | Without them Fortnox refuses the orders. The setup page tells you which one is missing. With *Lager*, stock changes in Fortnox reach the shop within seconds. |
 | ☐ | **Each Fortnox article has the same VAT rate as the product in WooCommerce** (25, 12 or 6 %) | Prices go to Fortnox the way you enter them, including or excluding VAT, and Fortnox adds or takes out VAT with the article's own rate. Matching rates give matching totals. |
 | ☐ | **Every product has a SKU**, preferably the same as its Fortnox article number | The SKU is how a product is matched with its Fortnox article. Products without a SKU are skipped. |
 | ☐ | **Your wholesale customers have an e-mail address in Fortnox** | Customers are imported from Fortnox by e-mail. Those without one are skipped (you can add them by hand). |
@@ -42,7 +42,9 @@ The plugin shows each wholesale customer their own price in the shop.
 
 ## The setup page
 
-Open `https://<your-installation>/setup` and log in. The page has eight steps. Work from the top: each one turns green when it's done, and a red step tells you what to fix.
+Open `https://<your-installation>/setup` and log in. Before the first import, run the **readiness check** (linked from step 5, *Bring in your products*): it lists products without a SKU, duplicate SKUs, SKUs Fortnox doesn't know, customers without an e-mail and *Coming soon* mode, each with a link to fix it. It only reads, so run it as often as you like.
+
+The page has eight steps. Work from the top: each one turns green when it's done, and a red step tells you what to fix.
 
 1. **Connect the WooCommerce store:** press *Check the connection*. You should see your number of products, your currency, and whether your prices are entered including or excluding VAT. Both work.
 2. **Send new orders and product changes here:** press *Register the webhooks*. It can take up to a minute.
@@ -77,6 +79,12 @@ The customer list shows at a glance who has no tier, who isn't linked to WooComm
 
 Add a customer to a second tier with a **From** and **Until** date, for example *Christmas campaign, 15 %, 1–24 December*. While it's valid the customer gets the tier with the highest priority. The end date includes that whole day. Leave both dates empty for a permanent tier.
 
+### Agreed prices
+
+Some customers have a price agreed for a single product. Open the customer and use **Agreed prices**: enter the SKU and the price, and dates if it's a campaign. An agreed price always wins over the customer's tier while it's valid; everything else keeps the tier price. Enter prices the way your shop does, including or excluding VAT.
+
+For a whole price list, use **Import a price list (CSV)** on the same card. Columns: `sku`, `price`, `valid_from`, `valid_until`, `note` (Swedish headings like *Artikelnummer* and *Pris* work too, and so does a file saved from Swedish Excel). If any row is wrong nothing is imported, and every problem is listed by row. Tick *Remove agreed prices that aren't in the file* to make the customer's prices exactly the file. **Download the current list** gives you a file to start from.
+
 ### Changing a discount
 
 Edit the tier under **Tiers**. New orders use the new discount right away; the shop shows it within 5 minutes. Orders already placed keep the price they were placed at.
@@ -94,7 +102,8 @@ You get an e-mail when an order can't be sent to Fortnox after several tries, or
 
 | You see | Check |
 |---|---|
-| A wholesale customer sees normal prices | They're logged in; they're in a tier; they're linked to WooCommerce (✓ #id in the customer list); the shop isn't in *Coming soon*. After a change, wait up to 5 minutes. |
+| A wholesale customer sees normal prices | They're logged in; they're in a tier; they're linked to WooCommerce (✓ #id in the customer list); the shop isn't in *Coming soon*. After a change, wait up to 5 minutes. In WordPress, **WooCommerce → B2B Prices → Test connection** must say *Connected*; if it says the token was refused, create a new one in setup step 8 and paste it in. |
+| A customer pays the tier price for a product with an agreed price | Check the dates on the agreed price, and that the SKU is the product's. |
 | *Missing licence* in step 3 | Add the named product in Fortnox, then *Check licences* again. |
 | The Fortnox order total differs from the shop's | Usually an article whose VAT rate in Fortnox isn't the same as in WooCommerce. See *Before you start*. |
 | An order isn't in Fortnox | **Failed jobs** says why. The most common reasons are a product that isn't linked to an article and a customer without a Fortnox customer number. |

@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.1.0 (unreleased)
+
+Real-time stock from Fortnox, shops with prices including VAT, a readiness check, and prices agreed per customer.
+
+### Real time
+- `php artisan fortnox:listen` keeps a connection to Fortnox's WebSocket events open and stores where it is, so it reconnects and continues after a restart. It renews the Fortnox login before it expires and stops with a clear error if the login has been revoked.
+- A stock change in Fortnox (topic `warehouse-stockbalances`) or a changed article updates that product's stock in WooCommerce within seconds, instead of waiting for a manual stock sync. Needs the `warehouse` scope and the Fortnox **Lager** licence.
+
+### Prices
+- **Agreed prices:** a fixed price per customer and product, optionally between two dates. It wins over the customer's tier discount while it's valid; the tier applies to everything else. Of several valid agreed prices, the one that started latest wins, so a campaign beats a standing agreement while it runs.
+- One price rule everywhere: the shop (price API, which now also says `rule`: `fixed`, `tier` or `list`), orders, the price check and the customer page. Orders use the agreed price that was valid when they were placed.
+- The customer page has an **Agreed prices** card: add or remove a price, **import a price list from CSV** and download the current list in the same format. The import reads Swedish Excel files (semicolons, decimal commas, Swedish headings), checks every row before saving anything, and importing the same file again changes nothing.
+- The Fortnox order note names the products that had an agreed price.
+
+### VAT
+- **Shops that enter prices including VAT are supported.** Each order says itself whether its prices include VAT, and reaches Fortnox the same way (`VATIncluded`), so the totals match. The price check compares like with like. Setup step 1 shows which mode the shop uses instead of stopping it.
+
+### Onboarding
+- **Readiness check** at `/setup/readiness`, linked from the products step: before anything is imported it lists products without a SKU, the same SKU on several products, SKUs with no matching Fortnox article (with suggestions), Fortnox customers without an e-mail, and *Coming soon* mode, each with a link to where it's fixed. It only reads.
+
+### Plugin
+- No change: VerdantCart B2B Prices 1.0.0 works with 1.1 as it is.
+
 ## 1.0.0 (2026-11-19)
 
 Ready for a first customer: a shop and its Fortnox company can be connected, priced and checked without the terminal.

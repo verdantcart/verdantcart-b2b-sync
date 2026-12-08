@@ -21,7 +21,9 @@ Start Laragon (PostgreSQL and Redis), then from the project folder:
 powershell -ExecutionPolicy Bypass -File scripts\local.ps1
 ```
 
-This opens the **worker** and the **scheduler** in their own windows and runs the **web server** in the current one. Open http://127.0.0.1:8000.
+This opens the **worker** and the **scheduler** in their own windows and runs the **web server** in the current one. Open http://127.0.0.1:8000. Run every other command in a new tab: typing in the server's or worker's window stops it.
+
+For real-time stock, also run `php artisan fortnox:listen` in its own tab. It needs `FORTNOX_SCOPES` to include `warehouse` and the company to have the **Lager** licence; after changing the scopes, log in to Fortnox again in setup step 3.
 
 - **No worker:** orders and stock updates wait in the queue; the dashboard shows *orders: n waiting*.
 - **No scheduler:** failed syncs are never retried, and the dashboard shows *no heartbeat yet*.
@@ -117,6 +119,7 @@ Test the alert mail on a new installation: `fly ssh console -a b2b-acme -C "php 
 | Re-queue everything waiting or failed | `php artisan sync:dispatch-pending --include-failed` |
 | New plugin token (lost, or a person left) | **Setup → Create another token**, paste it into the plugin. Delete old tokens with `php artisan tinker` if they may be misused. |
 | Fortnox login expired or wrong company | The customer logs in again from **Setup → step 3**. Refresh tokens last 45 days and are renewed automatically while the app runs. |
+| Agreed prices for many customers | Customer page → **Agreed prices → Import a price list (CSV)**, one file per customer. |
 | Change the alert address | `fly secrets set B2B_ALERT_EMAIL=… -a b2b-acme` (restarts the app). |
 | New products not linked | **Setup → Bring in your products → Import again**. |
 
@@ -130,7 +133,7 @@ On Fly, run artisan commands with `fly ssh console -a b2b-<name> -C "php artisan
 ## Known limits
 
 - **VAT rates must match.** Prices go to Fortnox the way the shop enters them, including or excluding VAT (`VATIncluded` follows each order's own `prices_include_tax`). Fortnox applies each article's own VAT rate, so an article whose rate differs from its WooCommerce tax class gives a different total.
-- **One shop and one Fortnox company per installation.**
+- **One shop and one Fortnox company per installation, and one installation per Fortnox company.** Logging in to the same Fortnox company from a second installation (for example a test from zero) revokes the first one's login: `fortnox:listen` and order sync stop with *log in to Fortnox again*.
 - **New products need linking.** A product created after setup is linked to its Fortnox article by *Import again*; until then, orders containing it fail with a clear error.
 - **Customers come from Fortnox by e-mail.** Fortnox customers without an e-mail are skipped and must be added by hand.
 - **The plugin caches prices for 5 minutes,** including "not a B2B customer". A newly linked customer may see normal prices for up to 5 minutes.
@@ -143,5 +146,7 @@ On Fly, run artisan commands with `fly ssh console -a b2b-<name> -C "php artisan
 | Setup step 1 times out, but `php artisan woo:ping` works | Plugin older than 0.2.1 pricing the REST API, deadlocking a single-process local server | Update the plugin to 0.2.1 or newer. |
 | Import stays at *Waiting for the queue worker* | No worker running, or a worker with different Redis settings | Start `scripts\local.ps1` with the same `-Database` and `-RedisDb`. |
 | Customer sees normal prices | Not linked to WooCommerce, not in a tier, 5-minute cache, or shop in *Coming soon* | See the customer guide's table. The server log shows `/api/woo-customers/<id>/prices` when the plugin asks. |
+| Everyone sees normal prices; WooCommerce → Status → Logs → `verdantcart-b2b-prices` says *refused the API token (HTTP 401)* | The plugin's token no longer exists in this installation (database reset, or token deleted) | **Setup → Create another token**, paste it into the plugin (clear the field first: browsers may auto-fill it), *Save settings*, *Test connection*. |
+| `fortnox:listen` stops with *log in to Fortnox again* | The login was revoked, usually by another installation logging in to the same company | Log in again in setup step 3, then start the listener. |
 | Fortnox order total ≠ shop total | Shop doesn't add VAT at checkout; Fortnox adds it | Expected if invoicing from Fortnox. Otherwise enable taxes in WooCommerce. |
 | `password authentication failed for user "postgres"` | Laragon's postgres user has a password | Put it in the tinker command above. Never paste it in chat. |
