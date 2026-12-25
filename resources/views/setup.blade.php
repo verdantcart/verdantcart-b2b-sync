@@ -309,7 +309,7 @@
                                         <td>#{{ $token->id }}</td>
                                         <td>{{ $when($token->created_at) }}</td>
                                         <td>{!! $token->last_used_at ? e($when($token->last_used_at)) : '<span class="muted">never</span>' !!}</td>
-                                        <td class="num">
+                                        <td style="text-align:right">
                                             <form method="post" action="{{ route('setup.token.revoke', $token->id) }}" onsubmit="return confirm('Revoke token #{{ $token->id }}? A plugin using it will show normal prices.')">@csrf @method('delete')
                                                 <button class="link">Revoke</button>
                                             </form>
