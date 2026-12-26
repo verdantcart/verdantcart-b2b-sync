@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 (unreleased)
+## 1.1.0 (2026-12-26)
 
 Real-time stock from Fortnox, shops with prices including VAT, a readiness check, and prices agreed per customer.
 
@@ -26,6 +26,9 @@ Real-time stock from Fortnox, shops with prices including VAT, a readiness check
 - *Import again* switches off products that are no longer in the shop, so old or deleted products drop out of the dashboard and the stock syncs (their history is kept).
 - Setup step 8 lists the plugin tokens with when each was last used, and old ones can be revoked.
 - **Readiness check** at `/setup/readiness`, linked from the products step: before anything is imported it lists products without a SKU, the same SKU on several products, SKUs with no matching Fortnox article (with suggestions), Fortnox customers without an e-mail, and *Coming soon* mode, each with a link to where it's fixed. It only reads.
+
+### Tested live
+Against the Fortnox sandbox and a local WooCommerce shop: a Fortnox article change updates the shop's stock within seconds; a new product (`TEST-100`) linked itself to a new Fortnox article (`TEST100`) within seconds; an order with an agreed price and a tier price reached Fortnox with both prices; an order from a shop with prices including VAT had the same total in Fortnox (999,00 = 999,00).
 
 ### Plugin
 - No change: VerdantCart B2B Prices 1.0.0 works with 1.1 as it is.
